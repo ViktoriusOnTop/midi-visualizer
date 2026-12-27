@@ -1,5 +1,6 @@
 // based on https://radiant-shaders.com/shader/topographic
 import React, { useEffect, useRef } from 'react';
+
 const SimplexNoise = (function () {
     const F3 = 1 / 3;
     const G3 = 1 / 6;
@@ -87,9 +88,9 @@ const EDGE_TABLE = [
     []
 ];
 const COLORS = {
-    coral: { r: 56, g: 130, b: 210 },
-    amber: { r: 100, g: 185, b: 235 },
-    gold: { r: 190, g: 230, b: 255 }
+    coral: { r: 225, g: 45, b: 60 },
+    amber: { r: 210, g: 165, b: 55 },
+    gold:  { r: 45, g: 220, b: 115 }
 };
 function rgba(color, alpha) {
     return 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',' + alpha + ')';
@@ -111,7 +112,9 @@ function edgePoint(edge, cx, cy, cw, ch, tl, tr, br, bl, th) {
     if (edge === 2) return [cx + interpolate(bl, br, th) * cw, cy + ch];
     return [cx, cy + interpolate(tl, bl, th) * ch];
 }
-export function AudioSimplexVisualizer() {
+export function AudioSimplexVisualizer({ externalAnalyser }) {
+    const externalAnalyserRef = useRef(externalAnalyser);
+    externalAnalyserRef.current = externalAnalyser;
     const canvasRef = useRef(null);
     const audioRef = useRef(null);
     const audioCtxRef = useRef(null);
@@ -135,7 +138,7 @@ export function AudioSimplexVisualizer() {
             src.connect(an);
             an.connect(ac.destination);
             an.fftSize = 512;
-            an.smoothingTimeConstant = 0.82;
+            an.smoothingTimeConstant = 0.85;
             audioCtxRef.current = ac;
             analyzerRef.current = an;
             dataRef.current = new Uint8Array(an.frequencyBinCount);
@@ -240,18 +243,24 @@ export function AudioSimplexVisualizer() {
             if (!lastTime) lastTime = ts;
             const dt = (ts - lastTime) / 1000;
             lastTime = ts;
-
-            let bass = 0;
-            let mids = 0;
-            const an = analyzerRef.current;
+            let rawBass = 0;
+            let rawMids = 0;
+            const an = externalAnalyserRef.current || analyzerRef.current;
+            if (an && (!dataRef.current || dataRef.current.length !== an.frequencyBinCount)) {
+                dataRef.current = new Uint8Array(an.frequencyBinCount);
+            }
             const data = dataRef.current;
+
             if (an && data) {
                 an.getByteFrequencyData(data);
-                for (let i = 0; i < 10; i++) bass += data[i];
-                for (let i = 10; i < 50; i++) mids += data[i];
-                bass = Math.pow(bass / (10 * 255), 2.5);
-                mids = Math.pow(mids / (40 * 255), 2.0);
+                for (let i = 0; i < 10; i++) rawBass += data[i];
+                for (let i = 10; i < 50; i++) rawMids += data[i];
+                rawBass /= 10 * 255;
+                rawMids /= 40 * 255;
             }
+
+            const bass = Math.pow(Math.max(0, (rawBass - 0.05) / 0.95), 1.6);
+            const mids = Math.pow(Math.max(0, (rawMids - 0.05) / 0.95), 1.5);
 
             time += dt * (0.08 + bass * 1.2);
 
@@ -297,7 +306,7 @@ export function AudioSimplexVisualizer() {
                 }
             }
             for (let k = 0; k < field.length; k++) {
-                field[k] = Math.max(0, Math.min(1, (field[k] - 0.2) / 1.5));
+                field[k] = Math.max(0, Math.min(1, (field[k] + 0.15) / 1.5));
             }
             const labels = [];
             for (let c = 0; c < NUM_CONTOURS; c++) {

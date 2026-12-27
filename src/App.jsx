@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import './App.css'
 import TechText from './component/TechText.tsx'
 import AudioSimplexVisualizer from './thing.jsx'
+import Blessyears from './blessmyears.jsx'
 
 function App() {
+    const [analyser, setAnalyser] = useState(null)
+
     return (
         <>
             <div style={{ position: 'fixed', inset: 0, zIndex: 0 }}>
-                <AudioSimplexVisualizer />
+                <AudioSimplexVisualizer externalAnalyser={analyser} />
             </div>
 
             <div
@@ -47,6 +51,8 @@ function App() {
                     sweep
                 />
             </div>
+
+            <Blessyears onAnalyserReady={setAnalyser} />
         </>
     )
 }
