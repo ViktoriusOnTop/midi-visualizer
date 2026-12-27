@@ -4,9 +4,9 @@ const SimplexNoise = (function () {
     const F3 = 1 / 3;
     const G3 = 1 / 6;
     const grad3 = [
-        [1,1,0],[-1,1,0],[1,-1,0],[-1,-1,0],
-        [1,0,1],[-1,0,1],[1,0,-1],[-1,0,-1],
-        [0,1,1],[0,-1,1],[0,1,-1],[0,-1,-1]
+        Array(1, 1, 0), [-1, 1, 0], [1, -1, 0], [-1, -1, 0],
+        Array(1, 0, 1), [-1, 0, 1], [1, 0, -1], [-1, 0, -1],
+        Array(0, 1, 1), [0, -1, 1], [0, 1, -1], [0, -1, -1]
     ];
     function SimplexNoise(seed) {
         this.perm = new Uint8Array(512);
@@ -87,9 +87,9 @@ const EDGE_TABLE = [
     []
 ];
 const COLORS = {
-    amber: { r: 200, g: 149, b: 108 },
-    gold: { r: 212, g: 165, b: 116 },
-    coral: { r: 224, g: 120, b: 80 }
+    coral: { r: 56, g: 130, b: 210 },
+    amber: { r: 100, g: 185, b: 235 },
+    gold: { r: 190, g: 230, b: 255 }
 };
 function rgba(color, alpha) {
     return 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',' + alpha + ')';
@@ -135,6 +135,7 @@ export function AudioSimplexVisualizer() {
             src.connect(an);
             an.connect(ac.destination);
             an.fftSize = 512;
+            an.smoothingTimeConstant = 0.82;
             audioCtxRef.current = ac;
             analyzerRef.current = an;
             dataRef.current = new Uint8Array(an.frequencyBinCount);
@@ -239,17 +240,24 @@ export function AudioSimplexVisualizer() {
             if (!lastTime) lastTime = ts;
             const dt = (ts - lastTime) / 1000;
             lastTime = ts;
+
             let bass = 0;
+            let mids = 0;
             const an = analyzerRef.current;
             const data = dataRef.current;
             if (an && data) {
                 an.getByteFrequencyData(data);
-                for (let i = 0; i < 16; i++) bass += data[i];
-                bass /= 16 * 255;
+                for (let i = 0; i < 10; i++) bass += data[i];
+                for (let i = 10; i < 50; i++) mids += data[i];
+                bass = Math.pow(bass / (10 * 255), 2.5);
+                mids = Math.pow(mids / (40 * 255), 2.0);
             }
-            time += dt * (TIME_SPEED + bass * 0.4);
+
+            time += dt * (0.08 + bass * 1.2);
+
             ctx.fillStyle = '#0a0a0a';
             ctx.fillRect(0, 0, W, H);
+
             const cols = Math.ceil(W / CELL_SIZE) + 1;
             const rows = Math.ceil(H / CELL_SIZE) + 1;
             if (cols !== fieldCols || rows !== fieldRows) {
@@ -257,25 +265,26 @@ export function AudioSimplexVisualizer() {
                 fieldRows = rows;
                 field = new Float32Array(cols * rows);
             }
+
             const cx = W / 2;
             const cy = H / 2;
-            const audioRadius = 120;
+
             for (let j = 0; j < rows; j++) {
                 for (let i = 0; i < cols; i++) {
                     const x = i * CELL_SIZE;
                     const y = j * CELL_SIZE;
-                    let val = fbm(x * NOISE_SCALE, y * NOISE_SCALE, time);
+
+                    const warpX = x * NOISE_SCALE + Math.sin(y * 0.008 + time * 2) * mids * 0.35;
+                    const warpY = y * NOISE_SCALE + Math.cos(x * 0.008 + time * 2) * bass * 0.35;
+                    let val = fbm(warpX, warpY, time);
+
                     if (data) {
-                        const dx = x - cx;
-                        const dy = y - cy;
-                        const dist = Math.hypot(dx, dy);
-                        if (Math.abs(dist - audioRadius) < 100) {
-                            let a = Math.atan2(dy, dx);
-                            if (a < 0) a += Math.PI * 2;
-                            const bin = Math.floor((a / (Math.PI * 2)) * data.length) % data.length;
-                            val += (data[bin] / 255) * 0.45 * (1 - Math.abs(dist - audioRadius) / 100);
-                        }
+                        const binX = Math.floor((i / cols) * 64);
+                        const binY = Math.floor((j / rows) * 64);
+                        const wave = ((data[binX] + data[binY]) / 510) * 0.55;
+                        val += wave;
                     }
+
                     if (mouseActive) {
                         const md = Math.hypot(x - mouseX, y - mouseY);
                         const r = Math.min(W, H) * 0.2;
@@ -287,15 +296,8 @@ export function AudioSimplexVisualizer() {
                     field[j * cols + i] = val;
                 }
             }
-            let minV = Infinity;
-            let maxV = -Infinity;
             for (let k = 0; k < field.length; k++) {
-                if (field[k] < minV) minV = field[k];
-                if (field[k] > maxV) maxV = field[k];
-            }
-            const range = maxV - minV || 1;
-            for (let k = 0; k < field.length; k++) {
-                field[k] = (field[k] - minV) / range;
+                field[k] = Math.max(0, Math.min(1, (field[k] - 0.2) / 1.5));
             }
             const labels = [];
             for (let c = 0; c < NUM_CONTOURS; c++) {
@@ -303,7 +305,8 @@ export function AudioSimplexVisualizer() {
                 const col = th < 0.5
                     ? blendColor(COLORS.coral, COLORS.amber, th * 2)
                     : blendColor(COLORS.amber, COLORS.gold, (th - 0.5) * 2);
-                const baseA = 0.25 + (1 - Math.abs(th - 0.5) * 2) * 0.45;
+                const bassPulse = 1 + bass * 1.4;
+                const baseA = Math.min(1, (0.25 + (1 - Math.abs(th - 0.5) * 2) * 0.45) * (1 + bass * 0.8));
                 const isMajor = c % 5 === 0;
                 const sharpA = baseA * (isMajor ? 1.0 : 0.8);
                 const segments = [];
@@ -343,7 +346,7 @@ export function AudioSimplexVisualizer() {
                         ctx.lineTo(segments[s + 2], segments[s + 3]);
                     }
                     ctx.strokeStyle = rgba(col, baseA * 0.25);
-                    ctx.lineWidth = isMajor ? 4.5 : 2.5;
+                    ctx.lineWidth = (isMajor ? 4.5 : 2.5) * bassPulse;
                     ctx.stroke();
                     ctx.beginPath();
                     for (let s = 0; s < segments.length; s += 4) {
@@ -351,7 +354,7 @@ export function AudioSimplexVisualizer() {
                         ctx.lineTo(segments[s + 2], segments[s + 3]);
                     }
                     ctx.strokeStyle = rgba(col, sharpA);
-                    ctx.lineWidth = isMajor ? 1.2 : 0.6;
+                    ctx.lineWidth = (isMajor ? 1.2 : 0.6) * bassPulse;
                     ctx.stroke();
                 }
             }
