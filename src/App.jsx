@@ -2,7 +2,9 @@ import { useState } from 'react'
 import './App.css'
 import TechText from './component/TechText.tsx'
 import AudioSimplexVisualizer from './thing.jsx'
-import Blessyears from './blessmyears.jsx'
+import Blessmyears from './blessmyears.jsx'
+import treeSvg from './tree.svg'
+import santy from './santy.png'
 
 function App() {
     const [analyser, setAnalyser] = useState(null)
@@ -23,7 +25,7 @@ function App() {
                 }}
             >
                 <TechText
-                    text="visualizer screw you dangit"
+                    text="visualizer yay"
                     fontWeight={600}
                     fontSize={150}
                     reveal="letter"
@@ -52,7 +54,33 @@ function App() {
                 />
             </div>
 
-            <Blessyears onAnalyserReady={setAnalyser} />
+            <Blessmyears onAnalyserReady={setAnalyser} />
+            <img
+                src={treeSvg}
+                alt="Tree"
+                style={{
+                    position: 'fixed',
+                    bottom: '24px',
+                    left: '24px',
+                    width: '120px',
+                    height: 'auto',
+                    zIndex: 5,
+                    pointerEvents: 'none'
+                }}
+            />
+            <img
+                src={santy}
+                alt="santa"
+                style={{
+                    position: 'fixed',
+                    bottom: '24px',
+                    right: '24px',
+                    width: '120px',
+                    height: 'auto',
+                    zIndex: 5,
+                    pointerEvents: 'none'
+                }}
+            />
         </>
     )
 }

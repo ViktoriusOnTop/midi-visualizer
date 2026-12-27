@@ -88,9 +88,9 @@ const EDGE_TABLE = [
     []
 ];
 const COLORS = {
-    coral: { r: 225, g: 45, b: 60 },
-    amber: { r: 210, g: 165, b: 55 },
-    gold:  { r: 45, g: 220, b: 115 }
+    coral: { r: 18, g: 181, b: 62 },
+    amber: { r: 130, g: 135, b: 43 },
+    gold:  { r: 242, g: 90, b: 24 }
 };
 function rgba(color, alpha) {
     return 'rgba(' + color.r + ',' + color.g + ',' + color.b + ',' + alpha + ')';
