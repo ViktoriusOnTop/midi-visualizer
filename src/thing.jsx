@@ -440,15 +440,6 @@ export function AudioSimplexVisualizer({ externalAnalyser }) {
     return (
         <div style={containerStyle}>
             <canvas ref={canvasRef} style={{ display: 'block' }} />
-            <div style={controlsStyle}>
-                <input
-                    type="file"
-                    accept="audio/*"
-                    onChange={handleFileChange}
-                    style={{ color: '#d4a574', fontSize: '12px' }}
-                />
-                <audio ref={audioRef} controls onPlay={handleAudioPlay} />
-            </div>
         </div>
     );
 
